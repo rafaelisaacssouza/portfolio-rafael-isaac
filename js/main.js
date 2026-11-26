@@ -632,7 +632,7 @@ const SKY_PIXELS = (() => {
   const colors = ["#FFC919", "#90D0A0", "#F9F1C8", "#4EB3AC", "#F09010"];
   return Array.from({ length: 22 }, (_, i) => {
     const s = [4, 6, 8][Math.floor(r() * 3)];
-    return `<i style="left:${(56 + r() * 42).toFixed(1)}%;top:${(4 + r() * 50).toFixed(1)}%;width:${s}px;height:${s}px;background:${colors[i % colors.length]};animation-delay:${(r() * 4).toFixed(2)}s"></i>`;
+    return `<i style="left:${(r() < 0.5 ? 4 + r() * 30 : 66 + r() * 30).toFixed(1)}%;top:${(48 + r() * 46).toFixed(1)}%;width:${s}px;height:${s}px;background:${colors[i % colors.length]};animation-delay:${(r() * 4).toFixed(2)}s"></i>`;
   }).join("");
 })();
 
@@ -717,21 +717,48 @@ function home() {
   ).join("");
 
   return `
-  <section class="hero">
-    <div class="hero-sky" aria-hidden="true">
-      <div class="hero-stars">${SKY_PIXELS}</div>
-      <div class="hero-sun"></div>
+  <section class="hero duo" style="--split:50%">
+    <div class="duo-layer duo-design" aria-hidden="true">
+      <div class="hero-sky">
+        <div class="hero-stars">${SKY_PIXELS}</div>
+        <div class="hero-sun"></div>
+      </div>
+      <div class="hero-floor">${FLOOR_SVG}</div>
     </div>
-    <div class="hero-floor" aria-hidden="true">${FLOOR_SVG}</div>
-    <div class="hero-text wrap grid">
+    <div class="duo-layer duo-code" aria-hidden="true">
+      <div class="hero-sky">
+        <div class="hero-sun is-wire"><i class="h tl"></i><i class="h tr"></i><i class="h bl"></i><i class="h br"></i><span class="dc-size">360 × 360</span></div>
+      </div>
+      <div class="hero-floor">${FLOOR_SVG}</div>
+      <pre class="code-card"><code><b>.sun</b> {
+  <i>width</i>: <s>360px</s>;
+  <i>aspect-ratio</i>: <s>1</s>;
+  <i>border-radius</i>: <s>50%</s>;
+  <i>background</i>: <s>linear-gradient(</s>
+    <s>#F9F1C8, #EFB94F, #DD8313, #AB2820</s>
+  <s>)</s>;
+  <i>mask-image</i>: <s>var(--stripes)</s>;
+}
+
+<b>.floor</b> {
+  <i>border-top</i>: <s>2px solid var(--teal)</s>;
+  <u>/* linhas convergem para o horizonte */</u>
+}</code></pre>
+    </div>
+    <div class="duo-text wrap grid">
       <h1 class="sr-only">${L(UI.heroH1)}</h1>
       <p class="hero-kicker">${L(UI.heroKicker)}</p>
-      <p class="hero-title">${L(UI.heroTitle)}</p>
-      <div class="hero-duo">
-        <div><h2>Designer</h2><p>${L(UI.heroDesign)}</p></div>
-        <div><h2>&lt;Coder&gt;</h2><p>${L(UI.heroCode)}</p></div>
+      <div class="duo-side duo-side-design">
+        <h2>Designer</h2>
+        <p>${L(UI.heroDesign)}</p>
+      </div>
+      <div class="duo-side duo-side-code">
+        <h2>&lt;Coder&gt;</h2>
+        <p>${L(UI.heroCode)}</p>
       </div>
     </div>
+    <p class="hero-title"><span>${L(UI.heroTitle)}</span></p>
+    <span class="duo-divider" aria-hidden="true"></span>
   </section>
 
 
@@ -1017,3 +1044,34 @@ window.addEventListener(
   "resize",
   () => overlay.classList.contains("on") && buildOverlay(),
 );
+
+/* Hero designer | <coder>: a divisória segue o ponteiro e volta ao centro ao sair. */
+let duoTarget = 50,
+  duoCur = 50,
+  duoRaf = 0;
+function duoTick() {
+  const el = document.querySelector(".duo");
+  if (!el) {
+    duoRaf = 0;
+    return;
+  }
+  duoCur += (duoTarget - duoCur) * 0.12;
+  el.style.setProperty("--split", duoCur.toFixed(2) + "%");
+  el.dataset.side = duoCur < 42 ? "code" : duoCur > 58 ? "design" : "";
+  duoRaf =
+    Math.abs(duoTarget - duoCur) > 0.05 ? requestAnimationFrame(duoTick) : 0;
+}
+function duoSet(v) {
+  duoTarget = v;
+  if (!duoRaf) duoRaf = requestAnimationFrame(duoTick);
+}
+document.addEventListener("pointermove", (e) => {
+  const el = e.target.closest && e.target.closest(".duo");
+  if (!el) {
+    if (duoTarget !== 50) duoSet(50);
+    return;
+  }
+  const r = el.getBoundingClientRect();
+  duoSet(Math.min(85, Math.max(15, ((e.clientX - r.left) / r.width) * 100)));
+});
+document.documentElement.addEventListener("pointerleave", () => duoSet(50));

@@ -125,18 +125,33 @@ ul{ list-style:none; }
 /* =========================================================
    HOME
    ========================================================= */
-/* Hero: horizonte retrô (sol listrado + chão em perspectiva) */
+/* Hero dividido: designer (cena retrô) | <coder> (wireframe + código).
+   A divisória segue o ponteiro; o lado código é recortado por --split. */
 .hero{
-  position:relative; height:clamp(620px, 88vh, 880px); overflow:hidden;
-  border-bottom:1px solid var(--line); isolation:isolate;
-  --horizon:34%;            /* altura do chão */
-  --sun:clamp(220px, 30vw, 460px);
+  position:relative; height:clamp(640px, 88vh, 880px); overflow:hidden;
+  border-bottom:1px solid var(--line); touch-action:pan-y; isolation:isolate;
+  --horizon:30%;            /* altura do chão */
+  --sun:clamp(240px, 26vw, 360px);
 }
-.hero-sky{ position:absolute; inset:0 0 var(--horizon) 0; z-index:-2; }
+.duo-layer{ position:absolute; inset:0; }
+.duo-design{ background:var(--bg); }
+.duo-code{
+  background:#0C0D10; background-image:radial-gradient(#22232A 1px, transparent 1px); background-size:20px 20px;
+  clip-path:inset(0 0 0 var(--split));
+}
+.duo-divider{
+  position:absolute; top:0; bottom:0; left:var(--split); width:2px; margin-left:-1px; z-index:3;
+  background:var(--accent); pointer-events:none;
+}
+.duo-divider::after{    /* alça no meio da divisória */
+  content:""; position:absolute; top:50%; left:50%; width:12px; height:12px; transform:translate(-50%,-50%);
+  background:var(--bg); border:2px solid var(--accent);
+}
+.hero-sky{ position:absolute; inset:0 0 var(--horizon) 0; }
 .hero-stars i{ position:absolute; display:block; opacity:.8; animation:twinkle 4s steps(2, end) infinite; }
 @keyframes twinkle{ 50%{ opacity:.2; } }
 .hero-sun{
-  position:absolute; right:clamp(16px, 8vw, 140px); bottom:calc(var(--sun) * -0.08);
+  position:absolute; left:50%; bottom:calc(var(--sun) * -0.08); transform:translateX(-50%);
   width:var(--sun); aspect-ratio:1; border-radius:50%;
   background:var(--grad-warm);
   /* listras do sol retrô: faixas cada vez mais grossas na metade de baixo */
@@ -144,45 +159,81 @@ ul{ list-style:none; }
           mask-image:linear-gradient(180deg, #000 0 52%, transparent 52% 55%, #000 55% 63%, transparent 63% 67%, #000 67% 74%, transparent 74% 80%, #000 80% 86%, transparent 86% 93%, #000 93%);
   filter:drop-shadow(0 0 60px rgba(239,185,79,.25));
 }
-.hero-floor{
-  position:absolute; left:0; right:0; bottom:0; height:var(--horizon); z-index:-1;
-  background:var(--bg); border-top:2px solid var(--teal); overflow:hidden;
+/* lado código: o mesmo sol como wireframe selecionado no Figma */
+.hero-sun.is-wire{
+  background:none; -webkit-mask-image:none; mask-image:none; filter:none; border-radius:0;
+  outline:1.5px solid var(--accent);
 }
+.hero-sun.is-wire::before{ content:""; position:absolute; inset:0; border-radius:50%; border:1.5px dashed var(--accent); opacity:.7; }
+.hero-sun .h{ position:absolute; width:10px; height:10px; background:var(--bg); border:1.5px solid var(--accent); }
+.h.tl{ top:-6px; left:-6px; } .h.tr{ top:-6px; right:-6px; }
+.h.bl{ bottom:-6px; left:-6px; } .h.br{ bottom:-6px; right:-6px; }
+.dc-size{
+  position:absolute; top:-30px; left:50%; transform:translateX(-50%); white-space:nowrap;
+  padding:2px 8px; background:var(--accent); color:var(--bg); font:700 11px/1.6 var(--mono);
+}
+.hero-floor{
+  position:absolute; left:0; right:0; bottom:0; height:var(--horizon);
+  background:inherit; border-top:2px solid var(--teal); overflow:hidden;
+}
+.duo-design .hero-floor{ background:var(--bg); }
+.duo-code .hero-floor{ background:transparent; border-top-style:dashed; border-top-color:color-mix(in srgb, var(--teal) 60%, transparent); }
 .hero-grid{
   position:absolute; inset:0; width:100%; height:100%;
   fill:none; stroke:var(--teal-deep); stroke-width:1.5;
   -webkit-mask-image:linear-gradient(180deg, rgba(0,0,0,.35), #000 40%);
           mask-image:linear-gradient(180deg, rgba(0,0,0,.35), #000 40%);
 }
-.hero-text{ position:relative; padding-top:var(--s12); align-content:start; row-gap:var(--s3); }
+.duo-code .hero-grid{ stroke:#2B3138; stroke-dasharray:4 6; }
+.code-card{
+  /* ao lado do sol wireframe, alinhado ao topo dele */
+  position:absolute; left:calc(50% + var(--sun) / 2 + 40px); top:calc(100% - var(--horizon) - var(--sun) * .92);
+  margin:0; padding:var(--s3); width:400px;
+  background:#111217; border:1px solid #26262C; box-shadow:0 20px 60px rgba(0,0,0,.5);
+  font:13px/1.7 var(--mono); color:#C9C6BC; white-space:pre; overflow:hidden;
+}
+.code-card b{ font-weight:700; color:var(--accent); } .code-card i{ font-style:normal; color:var(--teal); }
+.code-card s{ text-decoration:none; color:var(--mint); } .code-card u{ text-decoration:none; color:var(--muted); }
+
+/* textos */
+.duo-text{ position:absolute; top:0; left:0; right:0; padding-top:var(--s8); align-items:start; pointer-events:none; z-index:2; row-gap:var(--s3); }
 .hero-kicker{
-  grid-column:1 / -1; font-family:var(--display); font-weight:500; font-size:12px;
+  grid-column:1 / -1; justify-self:center; font-family:var(--display); font-weight:500; font-size:12px;
   letter-spacing:.24em; text-transform:uppercase; color:var(--teal);
 }
+.duo-side{ grid-row:2; transition:opacity .4s ease, transform .4s ease; }
+.duo-side h2{ font-size:var(--t-h1); line-height:1; margin-bottom:var(--s2); text-transform:uppercase; }
+.duo-side p{ font-size:var(--t-small); color:var(--muted); max-width:34ch; }
+.duo-side-design{ grid-column:1 / span 4; }
+.duo-side-design h2{ font-family:var(--display); font-weight:900; letter-spacing:.01em; background:var(--grad-warm-x); -webkit-background-clip:text; background-clip:text; color:transparent; }
+.duo-side-code{ grid-column:-5 / -1; text-align:right; }
+.duo-side-code h2{ font-family:var(--mono); font-weight:700; letter-spacing:-.04em; color:var(--mint); }
+.duo-side-code p{ margin-left:auto; }
+.hero[data-side="code"] .duo-side-design,
+.hero[data-side="design"] .duo-side-code{ opacity:.15; transform:translateY(8px); }
 .hero-title{
-  grid-column:1 / span 7; font-family:var(--display); font-weight:900; text-transform:uppercase;
-  font-size:clamp(30px, 4.4vw, 66px); line-height:1.08; letter-spacing:.01em;
-  background:var(--grad-warm-x); -webkit-background-clip:text; background-clip:text; color:transparent;
+  position:absolute; left:0; right:0; bottom:var(--s4); z-index:2; text-align:center; pointer-events:none; padding:0 var(--margin);
 }
-.hero-duo{ grid-column:1 / span 6; display:grid; grid-template-columns:1fr 1fr; gap:var(--s4); margin-top:var(--s3); }
-.hero-duo h2{ font-family:var(--mono); font-weight:700; font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:var(--accent); margin-bottom:var(--s1); }
-.hero-duo > div:last-child h2{ color:var(--mint); }
-.hero-duo p{ font-size:var(--t-small); color:var(--muted); line-height:1.6; }
-/* Telas menores: o texto vem primeiro e o sol fica abaixo dele, sobre o horizonte. */
+.hero-title span{
+  display:inline-block; padding:10px 18px; background:var(--bg); border:1px solid var(--line);
+  font-family:var(--display); font-weight:900; text-transform:uppercase; letter-spacing:.04em;
+  font-size:clamp(12px, 1.4vw, 18px); color:var(--cream);
+}
 @media (max-width:1023px){
-  .hero{ height:auto; --horizon:220px; --sun:300px; }
-  .hero-text{ padding-bottom:calc(var(--horizon) + var(--sun) * .95); }
-  .hero-title{ grid-column:1 / -1; }
-  .hero-duo{ grid-column:1 / -1; }
-  .hero-sun{ right:50%; transform:translateX(50%); }
-  .hero-stars{ display:none; }
+  .hero{ --sun:clamp(200px, 34vw, 300px); }
+  .duo-side-design{ grid-column:1 / span 4; } .duo-side-code{ grid-column:-5 / -1; }
+  .code-card{ left:50%; top:calc(100% - var(--horizon) - var(--sun) * .46); transform:translate(-50%, -50%); font-size:11px; padding:var(--s2); width:340px; opacity:.94; }
 }
 @media (max-width:639px){
-  .hero{ --horizon:160px; --sun:220px; }
-  .hero-text{ padding-top:var(--s6); }
-  .hero-duo{ grid-template-columns:1fr; gap:var(--s3); }
+  .hero{ height:auto; min-height:720px; --horizon:150px; --sun:190px; }
+  .duo-text{ padding-top:var(--s6); }
+  .duo-side-design{ grid-column:1 / span 2; } .duo-side-code{ grid-column:3 / -1; }
+  .duo-side h2{ font-size:22px; }
+  .duo-side p{ font-size:12px; }
+  .code-card{ width:300px; font-size:10px; }
+  .hero-title span{ font-size:11px; padding:8px 12px; }
 }
-@media (prefers-reduced-motion: reduce){ .hero-stars i{ animation:none; } }
+@media (prefers-reduced-motion: reduce){ .hero-stars i{ animation:none; } .duo-side{ transition:none; } }
 
 .section{ padding:var(--s12) 0; border-top:1px solid var(--line); }
 .section-head{ align-items:baseline; margin-bottom:var(--s8); }
