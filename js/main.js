@@ -95,6 +95,11 @@ const UI = {
   langSwitch: { pt: "EN", en: "PT" },
   langSwitchLabel: { pt: "Switch to English", en: "Mudar para português" },
   heroH1: { pt: "Rafael Isaac, Product Designer e Frontend Developer", en: "Rafael Isaac, Product Designer and Frontend Developer" },
+  heroKicker: { pt: "UX/UI Design / Front-end", en: "UX/UI Design / Front-end" },
+  heroTitle: {
+    pt: "Onde a criatividade encontra o conhecimento técnico.",
+    en: "Where creativity meets technical knowledge.",
+  },
   heroDesign: {
     pt: "Product Designer que transforma processos complexos em interfaces claras, do fluxo ao design system.",
     en: "Product Designer who turns complex processes into clear interfaces, from flow to design system.",
@@ -113,6 +118,7 @@ const UI = {
   sideTitle: { pt: "Projetos pessoais", en: "Side projects" },
   sideDesc: { pt: "Ferramentas abertas que eu construo por conta própria.", en: "Open tools I build on my own." },
   viewProject: { pt: "Ver projeto", en: "View project" },
+  viewCase: { pt: "Ver caso", en: "View case" },
   aboutTitle: { pt: "Sobre", en: "About" },
   readMore: { pt: "Ler a história completa", en: "Read the full story" },
   experience: { pt: "Experiência", en: "Experience" },
@@ -614,6 +620,53 @@ function syncChrome() {
 const app = document.getElementById("app");
 const pad = (n) => String(n).padStart(2, "0");
 
+/* Pixels decorativos da identidade (mosaico 8-bit). Gerador com semente fixa
+   para o desenho ser sempre o mesmo entre visitas. */
+const seeded = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
+const WARM = ["#F9F1C8", "#EFB94F", "#DD8313", "#C24E19", "#AB2820"];
+const TEAL = ["#B8DDBD", "#4EB3AC", "#137D89", "#124654"];
+
+/* Estrelas quadradas no céu do hero. */
+const SKY_PIXELS = (() => {
+  const r = seeded(7);
+  const colors = ["#FFC919", "#90D0A0", "#F9F1C8", "#4EB3AC", "#F09010"];
+  return Array.from({ length: 22 }, (_, i) => {
+    const s = [4, 6, 8][Math.floor(r() * 3)];
+    return `<i style="left:${(56 + r() * 42).toFixed(1)}%;top:${(4 + r() * 50).toFixed(1)}%;width:${s}px;height:${s}px;background:${colors[i % colors.length]};animation-delay:${(r() * 4).toFixed(2)}s"></i>`;
+  }).join("");
+})();
+
+/* Chão em perspectiva: linhas que convergem para o centro do horizonte e
+   linhas horizontais cada vez mais espaçadas. vector-effect mantém a espessura
+   do traço mesmo com o SVG esticado. */
+const FLOOR_SVG = (() => {
+  const W = 1600, H = 300, vx = W / 2;
+  let d = "";
+  for (let k = -16; k <= 16; k++) d += `M${vx} 0 L${vx + k * 140} ${H} `;
+  for (let k = 1; k <= 9; k++) {
+    const y = H * Math.pow(k / 9, 2.1);
+    d += `M0 ${y.toFixed(1)} H${W} `;
+  }
+  return `<svg class="hero-grid" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" vector-effect="non-scaling-stroke"/></svg>`;
+})();
+
+/* Faixa de mosaico: vai do quente (esquerda) ao teal (direita) e se desfaz nas bordas. */
+const PIXEL_STRIP = (() => {
+  const r = seeded(29);
+  const c = 12, cols = 120, rows = 4;
+  const ramp = [...WARM.slice().reverse(), ...TEAL.slice(1)];
+  let rects = "";
+  for (let i = 0; i < cols; i++)
+    for (let j = 0; j < rows; j++) {
+      const edge = Math.abs(j - (rows - 1) / 2) / ((rows - 1) / 2);
+      if (r() < 1 - edge * 0.7) {
+        const k = Math.min(ramp.length - 1, Math.floor((i / cols) * ramp.length));
+        rects += `<rect x="${i * c}" y="${j * c}" width="${c}" height="${c}" fill="${ramp[k]}"/>`;
+      }
+    }
+  return `<svg class="pixel-strip" viewBox="0 0 ${cols * c} ${rows * c}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${rects}</svg>`;
+})();
+
 function media(m, cls = "") {
   if (m && typeof m === "object" && m.html) {
     return `<div class="media ${cls}" role="img" aria-label="${L(m.alt) || ""}">${m.html}</div>`;
@@ -654,8 +707,9 @@ function home() {
     (c, i) => `
     <a class="work ${i === 0 ? "is-wide" : ""}" href="#/case/${c.slug}">
       ${media(c.cover || c.hero)}
+      <span class="work-tag" aria-hidden="true">${L(UI.viewCase)} →</span>
       <div class="work-body">
-        <h3 class="work-title">${c.title}</h3>
+        <h3 class="work-title"><span class="work-index">${pad(i + 1)}</span>${c.title}</h3>
         <span class="work-context">${c.context !== "—" ? c.context + ", " : ""}${L(c.type)}</span>
         <p class="work-line">${L(c.cardLine)}</p>
       </div>
@@ -663,48 +717,21 @@ function home() {
   ).join("");
 
   return `
-  <section class="duo" style="--split:50%">
-    <div class="duo-layer duo-design" aria-hidden="true">
-      <div class="duo-card">
-        <span class="dc-label">Card / Projeto</span>
-        <div class="dc-media"></div>
-        <div class="dc-title"></div>
-        <div class="dc-text"></div>
-        <div class="dc-text short"></div>
-        <div class="dc-btn">Ver caso</div>
-        <i class="h tl"></i><i class="h tr"></i><i class="h bl"></i><i class="h br"></i>
-        <span class="dc-size">360 × 420</span>
+  <section class="hero">
+    <div class="hero-sky" aria-hidden="true">
+      <div class="hero-stars">${SKY_PIXELS}</div>
+      <div class="hero-sun"></div>
+    </div>
+    <div class="hero-floor" aria-hidden="true">${FLOOR_SVG}</div>
+    <div class="hero-text wrap grid">
+      <h1 class="sr-only">${L(UI.heroH1)}</h1>
+      <p class="hero-kicker">${L(UI.heroKicker)}</p>
+      <p class="hero-title">${L(UI.heroTitle)}</p>
+      <div class="hero-duo">
+        <div><h2>Designer</h2><p>${L(UI.heroDesign)}</p></div>
+        <div><h2>&lt;Coder&gt;</h2><p>${L(UI.heroCode)}</p></div>
       </div>
-      <div class="dc-swatches"><i></i><i></i><i></i><i></i></div>
     </div>
-    <div class="duo-layer duo-code" aria-hidden="true">
-      <pre class="duo-card"><code><b>&lt;article</b> <i>class</i>=<s>"card"</s><b>&gt;</b>
-  <b>&lt;img</b> <i>src</i>=<s>{caso.capa}</s> <b>/&gt;</b>
-  <b>&lt;h3&gt;</b>{caso.titulo}<b>&lt;/h3&gt;</b>
-  <b>&lt;p&gt;</b>{caso.resumo}<b>&lt;/p&gt;</b>
-  <b>&lt;a</b> <i>href</i>=<s>"#/case/{caso.slug}"</s><b>&gt;</b>
-    Ver caso
-  <b>&lt;/a&gt;</b>
-<b>&lt;/article&gt;</b>
-
-<u>.card</u> {
-  <i>padding</i>: <s>var(--s3)</s>;
-  <i>border-radius</i>: <s>16px</s>;
-  <i>background</i>: <s>var(--surface)</s>;
-}</code></pre>
-    </div>
-    <div class="duo-text wrap grid">
-    <h1 class="sr-only">${L(UI.heroH1)}</h1>
-    <div class="duo-side duo-side-design">
-      <h2>designer</h2>
-      <p>${L(UI.heroDesign)}</p>
-    </div>
-    <div class="duo-side duo-side-code">
-      <h2>&lt;coder&gt;</h2>
-      <p>${L(UI.heroCode)}</p>
-    </div>
-    </div>
-    <span class="duo-divider" aria-hidden="true"></span>
   </section>
 
 
@@ -788,6 +815,7 @@ function aboutView() {
 function contact() {
   return `
   <section class="contact" id="contato">
+    ${PIXEL_STRIP}
     <div class="wrap grid">
       <h2>${L(UI.contactTitle)}</h2>
       <a class="mail link" href="mailto:${SITE.email}">${SITE.email}</a>
@@ -989,34 +1017,3 @@ window.addEventListener(
   "resize",
   () => overlay.classList.contains("on") && buildOverlay(),
 );
-
-/* Hero designer | <coder>: a divisória segue o ponteiro e volta ao centro ao sair. */
-let duoTarget = 50,
-  duoCur = 50,
-  duoRaf = 0;
-function duoTick() {
-  const el = document.querySelector(".duo");
-  if (!el) {
-    duoRaf = 0;
-    return;
-  }
-  duoCur += (duoTarget - duoCur) * 0.12;
-  el.style.setProperty("--split", duoCur.toFixed(2) + "%");
-  el.dataset.side = duoCur < 42 ? "code" : duoCur > 58 ? "design" : "";
-  duoRaf =
-    Math.abs(duoTarget - duoCur) > 0.05 ? requestAnimationFrame(duoTick) : 0;
-}
-function duoSet(v) {
-  duoTarget = v;
-  if (!duoRaf) duoRaf = requestAnimationFrame(duoTick);
-}
-document.addEventListener("pointermove", (e) => {
-  const el = e.target.closest && e.target.closest(".duo");
-  if (!el) {
-    if (duoTarget !== 50) duoSet(50);
-    return;
-  }
-  const r = el.getBoundingClientRect();
-  duoSet(Math.min(85, Math.max(15, ((e.clientX - r.left) / r.width) * 100)));
-});
-document.documentElement.addEventListener("pointerleave", () => duoSet(50));
