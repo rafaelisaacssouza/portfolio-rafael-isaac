@@ -117,8 +117,7 @@ ul{ list-style:none; }
     linear-gradient(var(--teal),var(--teal)) 0 7px / 7px 7px no-repeat,
     linear-gradient(var(--cream),var(--cream)) 7px 7px / 7px 7px no-repeat;
 }
-.brand-role{ grid-column:span 3; color:var(--muted); font-family:var(--label); font-size:10px; letter-spacing:.1em; text-transform:uppercase; white-space:nowrap; }
-.nav{ grid-column:span 6; display:flex; justify-content:flex-end; gap:var(--s4); }
+.nav{ grid-column:4 / -1; display:flex; justify-content:flex-end; gap:var(--s4); }
 .nav{ align-items:center; }
 .nav a{ font-weight:500; }
 .lang-switch{
@@ -128,7 +127,7 @@ ul{ list-style:none; }
 }
 .lang-switch:hover{ border-color:var(--accent); background:var(--accent); color:var(--bg); }
 @media (max-width:1023px){
-  .brand{ grid-column:span 3; } .brand-role{ display:none; } .nav{ grid-column:span 5; }
+  .brand{ grid-column:span 3; } .nav{ grid-column:4 / -1; }
 }
 @media (max-width:639px){
   .brand{ grid-column:span 2; } .nav{ grid-column:span 2; gap:var(--s2); }
@@ -161,7 +160,8 @@ ul{ list-style:none; }
   background:var(--bg); border:2px solid var(--accent);
 }
 .hero-sky{ position:absolute; inset:0 0 var(--horizon) 0; overflow:hidden; }
-.hero-stars svg{ position:absolute; display:block; }
+.hero-stars{ position:absolute; inset:0; }
+.spark-canvas{ position:absolute; inset:0; width:100%; height:100%; image-rendering:pixelated; }
 /* sol retrô: degradê quente com listras cada vez mais grossas na metade de baixo */
 .hero-sun{
   position:absolute; left:50%; bottom:calc(var(--sun) * -0.08); transform:translateX(-50%);
@@ -171,6 +171,10 @@ ul{ list-style:none; }
           mask-image:linear-gradient(180deg, #000 0 52%, transparent 52% 55%, #000 55% 63%, transparent 63% 67%, #000 67% 74%, transparent 74% 80%, #000 80% 86%, transparent 86% 93%, #000 93%);
   filter:drop-shadow(0 0 60px rgba(239,185,79,.25));
 }
+/* fogo em pixels (algoritmo do DOOM) dentro do sol; o degradê fica por baixo como reserva */
+.sun-fire{ position:absolute; inset:0; width:100%; height:100%; border-radius:50%; image-rendering:pixelated; }
+/* lado <coder>: a mesma simulação como matriz de números */
+.sun-data{ position:absolute; inset:0; width:100%; height:100%; border-radius:50%; pointer-events:none; }
 /* lado código: o mesmo sol como wireframe selecionado no Figma */
 .hero-sun.is-wire{
   background:none; -webkit-mask-image:none; mask-image:none; filter:none; border-radius:0;
@@ -394,8 +398,9 @@ ul{ list-style:none; }
 }
 
 /* contact */
-.contact{ padding:0 0 var(--s8); border-top:1px solid var(--line); }
-.pixel-strip{ display:block; width:100%; height:96px; margin-bottom:var(--s16); }
+.contact{ padding:0 0 var(--s8); }
+/* faixa em ASCII animado: avança sobre o fim da seção Sobre e o começo do Contato */
+.ascii-strip{ position:relative; z-index:1; display:block; width:100%; height:clamp(180px, 22vw, 280px); margin:calc(var(--s12) * -1) 0 calc(var(--s8) * -.5); }
 .contact h2{ grid-column:1 / span 10; font-family:var(--display); font-size:var(--t-h1); font-weight:900; text-transform:uppercase; letter-spacing:-.01em; line-height:.95; color:var(--cream); }
 .contact .mail{ grid-column:1 / -1; margin-top:var(--s6); font-family:var(--mono); font-size:var(--t-h2); font-weight:700; color:var(--accent); justify-self:start; word-break:break-all; }
 .footer{ margin-top:var(--s16); padding:var(--s3) 0; border-top:1px solid var(--line); font-family:var(--label); font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); row-gap:var(--s2); }

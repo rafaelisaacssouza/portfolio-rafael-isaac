@@ -663,19 +663,6 @@ function mosaicCell(x, y, size, ramp, r, acc, extra) {
   else extra.push(`<rect x="${x + 0.5}" y="${y + 0.5}" width="${size - 1}" height="${size - 1}" fill="none" stroke="${ramp[3]}" stroke-opacity=".7" stroke-width="1"/>`);
 }
 
-/* Pixels do céu do hero, em escalas variadas e agrupados nas laterais. */
-const SKY_PIXELS = (() => {
-  const r = seeded(7);
-  return Array.from({ length: 24 }, () => {
-    const left = r() < 0.5;
-    const ramp = left ? RAMP_WARM : RAMP_COOL;
-    const s = [8, 12, 16, 24, 32, 40][Math.floor(Math.pow(r(), 1.4) * 6)];
-    const acc = {}, extra = [];
-    mosaicCell(0, 0, s, ramp, r, acc, extra);
-    const x = left ? 3 + r() * 28 : 69 + r() * 28;
-    return `<svg style="left:${x.toFixed(1)}%;top:${(38 + r() * 56).toFixed(1)}%;width:${s}px;height:${s}px" viewBox="0 0 ${s} ${s}" shape-rendering="crispEdges">${pathsSvg(acc)}${extra.join("")}</svg>`;
-  }).join("");
-})();
 
 /* Chão em perspectiva: linhas que convergem para o centro do horizonte e
    linhas horizontais cada vez mais espaçadas. vector-effect mantém a espessura
@@ -689,24 +676,6 @@ const FLOOR_SVG = (() => {
     d += `M0 ${y.toFixed(1)} H${W} `;
   }
   return `<svg class="hero-grid" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" vector-effect="non-scaling-stroke"/></svg>`;
-})();
-
-/* Faixa de mosaico antes do contato: densa nas pontas (laranja à esquerda,
-   menta à direita) e rarefeita no meio, como nas peças do manual. */
-const PIXEL_STRIP = (() => {
-  const r = seeded(29);
-  const c = 24, cols = 60, rows = 4;
-  const acc = {}, extra = [];
-  for (let i = 0; i < cols; i++) {
-    const t = i / (cols - 1);
-    const dens = Math.pow(Math.abs(t - 0.5) * 2, 1.6);
-    const ramp = t < 0.5 ? RAMP_WARM : RAMP_COOL;
-    for (let j = 0; j < rows; j++) {
-      if (r() > dens * 0.85) continue;
-      mosaicCell(i * c, j * c, c, ramp, r, acc, extra);
-    }
-  }
-  return `<svg class="pixel-strip" viewBox="0 0 ${cols * c} ${rows * c}" preserveAspectRatio="xMidYMid slice" shape-rendering="crispEdges" aria-hidden="true">${pathsSvg(acc)}${extra.join("")}</svg>`;
 })();
 
 function media(m, cls = "") {
@@ -762,14 +731,14 @@ function home() {
   <section class="hero duo" style="--split:50%">
     <div class="duo-layer duo-design" aria-hidden="true">
       <div class="hero-sky">
-        <div class="hero-stars">${SKY_PIXELS}</div>
-        <div class="hero-sun"></div>
+        <div class="hero-stars"></div>
+        <div class="hero-sun"><canvas class="sun-fire" aria-hidden="true"></canvas></div>
       </div>
       <div class="hero-floor">${FLOOR_SVG}</div>
     </div>
     <div class="duo-layer duo-code" aria-hidden="true">
       <div class="hero-sky">
-        <div class="hero-sun is-wire"><i class="h tl"></i><i class="h tr"></i><i class="h bl"></i><i class="h br"></i><span class="dc-size">360 × 360</span></div>
+        <div class="hero-sun is-wire"><i class="h tl"></i><i class="h tr"></i><i class="h bl"></i><i class="h br"></i><span class="dc-size">360 × 360</span><canvas class="sun-data" aria-hidden="true"></canvas></div>
       </div>
       <div class="hero-floor">${FLOOR_SVG}</div>
       <pre class="code-card"><code><b>.sun</b> {
@@ -880,7 +849,7 @@ function aboutView() {
 function contact() {
   return `
   <section class="contact" id="contato">
-    ${PIXEL_STRIP}
+    <canvas class="ascii-strip" aria-hidden="true"></canvas>
     <div class="wrap grid">
       <h2>${L(UI.contactTitle)}</h2>
       <a class="mail link" href="mailto:${SITE.email}">${SITE.email}</a>
@@ -981,6 +950,430 @@ function go(path) {
 }
 
 /* keepScroll: ao trocar de idioma, a página é redesenhada sem voltar ao topo. */
+/* =========================================================
+   FOGO EM PIXELS
+   Algoritmo de fogo do DOOM (versão PSX): uma grade de "calor" em que cada
+   célula copia o calor da célula de baixo, perde um pouco ao acaso e às vezes
+   escorrega para o lado (vento). Usado com moderação: no sol do hero, no hover
+   do hero (a faixa antes do contato usa ASCII animado).
+   ========================================================= */
+const FIRE_MAX = 36;
+const REDUCE_MOTION = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* paleta de calor a partir de paradas de cor (0 = frio, 1 = mais quente) */
+function firePalette(stops) {
+  const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  return Array.from({ length: FIRE_MAX + 1 }, (_, i) => {
+    const t = i / FIRE_MAX;
+    let k = 0;
+    while (k < stops.length - 2 && t > stops[k + 1][0]) k++;
+    const [t0, c0] = stops[k], [t1, c1] = stops[k + 1];
+    const f = (t - t0) / (t1 - t0);
+    const a = hex(c0), b = hex(c1);
+    return a.map((v, j) => Math.round(v + (b[j] - v) * f));
+  });
+}
+const PAL_WARM = firePalette([
+  [0, "#09090B"], [0.12, "#2A0E05"], [0.28, "#7A3606"], [0.42, "#AB2820"],
+  [0.56, "#C4600C"], [0.7, "#F09010"], [0.85, "#F5B830"], [1, "#F9F1C8"],
+]);
+const PAL_COOL = firePalette([
+  [0, "#09090B"], [0.15, "#0B2A24"], [0.32, "#0E4A3C"], [0.5, "#1F7A5C"],
+  [0.66, "#3FA57C"], [0.82, "#90D0A0"], [1, "#E6F5DA"],
+]);
+
+/* uma simulação: grade W×H; source(x) dá o calor da linha de baixo */
+function makeFire(W, H) {
+  const a = new Uint8Array(W * H);
+  return {
+    W, H, a,
+    step(source, wind = 0, decay = 1) {
+      for (let x = 0; x < W; x++) a[(H - 1) * W + x] = source(x);
+      const drift = Math.abs(wind), dir = Math.sign(wind);
+      for (let x = 0; x < W; x++)
+        for (let y = 1; y < H; y++) {
+          const src = y * W + x, p = a[src];
+          if (p === 0) { a[src - W] = 0; continue; }
+          const r = (Math.random() * 4) | 0;
+          let nx = x - r + 1;
+          if (drift && Math.random() < drift * 0.6) nx += dir;
+          nx = nx < 0 ? 0 : nx >= W ? W - 1 : nx;              /* não vaza para a outra borda */
+          a[(y - 1) * W + nx] = Math.max(0, p - (r & 1) * decay);
+        }
+    },
+    /* desenha em ImageData; pal(x) escolhe a paleta da coluna;
+       floor = calor mínimo exibido; fade = calor abaixo do qual o pixel fica transparente */
+    draw(img, pal, { floor = 0, fade = 0 } = {}) {
+      const d = img.data;
+      for (let i = 0; i < W * H; i++) {
+        const h = Math.max(a[i], floor);
+        const c = pal(i % W)[h];
+        d[i * 4] = c[0]; d[i * 4 + 1] = c[1]; d[i * 4 + 2] = c[2];
+        d[i * 4 + 3] = fade ? Math.min(255, (h / fade) * 255) : 255;
+      }
+    },
+    alive() { for (let i = 0; i < a.length; i++) if (a[i]) return true; return false; },
+  };
+}
+
+/* laço a 30 fps (como o original), pausado com a aba escondida */
+function fireLoop(fn) {
+  let raf = 0, last = 0;
+  const tick = (t) => {
+    raf = requestAnimationFrame(tick);
+    if (document.hidden || t - last < 1000 / 30) return;
+    last = t;
+    if (fn() === false) { cancelAnimationFrame(raf); raf = 0; }
+  };
+  return {
+    start() { if (!raf) raf = requestAnimationFrame(tick); },
+    stop() { cancelAnimationFrame(raf); raf = 0; },
+    get running() { return !!raf; },
+  };
+}
+
+/* ---------- Sol do hero: fogo no lado humano, números no lado <coder> ---------- */
+const sunFire = (() => {
+  const sim = makeFire(64, 64);
+  const FLOOR = 7;                 /* calor mínimo dentro do sol, para o círculo seguir legível */
+  const st = { fuel: 1, scroll: 1, wind: 0, windTarget: 0, filled: false };
+  let fx, img, nx, numCanvas, hero, frame = 0, visible = true, io, trigger;
+
+  const source = () => Math.round(FIRE_MAX * Math.max(0, Math.min(1, st.fuel * st.scroll)));
+
+  function drawNumbers() {
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    const size = numCanvas.clientWidth;
+    if (!size) return;
+    if (numCanvas.width !== Math.round(size * dpr)) numCanvas.width = numCanvas.height = Math.round(size * dpr);
+    const B = 4, N = sim.W / B, cell = numCanvas.width / N;
+    nx.clearRect(0, 0, numCanvas.width, numCanvas.height);
+    nx.font = `${Math.round(cell * 0.42)}px "Space Mono", monospace`;
+    nx.textAlign = "center"; nx.textBaseline = "middle";
+    for (let by = 0; by < N; by++)
+      for (let bx = 0; bx < N; bx++) {
+        const cx = (bx + 0.5) / N - 0.5, cy = (by + 0.5) / N - 0.5;
+        if (cx * cx + cy * cy > 0.25) continue;     /* só dentro do círculo */
+        let m = 0;
+        for (let y = 0; y < B; y++)
+          for (let x = 0; x < B; x++) m = Math.max(m, sim.a[(by * B + y) * sim.W + bx * B + x]);
+        const al = m === 0 ? 0.12 : 0.3 + 0.7 * (m / FIRE_MAX);
+        nx.fillStyle = m > FIRE_MAX * 0.8 ? `rgba(255,201,25,${al})` : `rgba(144,208,160,${al})`;
+        nx.fillText(String(m).padStart(2, "0"), (bx + 0.5) * cell, (by + 0.5) * cell);
+      }
+  }
+
+  function render() {
+    sim.draw(img, () => PAL_WARM, { floor: FLOOR });
+    fx.putImageData(img, 0, 0);
+    if (frame++ % 2 === 0) drawNumbers();
+  }
+
+  const loop = fireLoop(() => {
+    if (!visible) return;
+    st.wind += (st.windTarget - st.wind) * 0.08;
+    sim.step(source, st.wind);
+    /* o sol conta como "cheio" quando o fogo chega a um quarto da altura (a partir do topo) */
+    if (!st.filled) {
+      let sum = 0;
+      for (let x = 16; x < 48; x++) sum += sim.a[16 * sim.W + x];
+      if (sum / 32 > 12) st.filled = true;
+    }
+    render();
+  });
+
+  function mount() {
+    loop.stop();
+    io && io.disconnect();
+    trigger && trigger.kill(); trigger = null;
+    const fc = document.querySelector(".sun-fire");
+    numCanvas = document.querySelector(".sun-data");
+    hero = document.querySelector(".hero");
+    if (!fc || !numCanvas || !hero) return;
+    fc.width = sim.W; fc.height = sim.H;
+    fx = fc.getContext("2d");
+    nx = numCanvas.getContext("2d");
+    img = fx.createImageData(sim.W, sim.H);
+    sim.a.fill(0);
+    st.filled = false;
+
+    if (REDUCE_MOTION) {                  /* sem animação: um quadro parado do fogo */
+      st.fuel = st.scroll = 1;
+      st.filled = true;
+      for (let i = 0; i < 90; i++) sim.step(source);
+      render();
+      return;
+    }
+
+    io = new IntersectionObserver(([e]) => (visible = e.isIntersecting));
+    io.observe(hero);
+
+    const g = window.gsap;
+    if (g) {
+      st.fuel = 0;                        /* ignição: o sol "acende" ao abrir a página */
+      g.to(st, { fuel: 1, duration: 2.2, ease: "power2.out", delay: 0.2 });
+      if (window.ScrollTrigger) {
+        g.registerPlugin(window.ScrollTrigger);
+        trigger = window.ScrollTrigger.create({
+          trigger: hero, start: "top top", end: "bottom top", scrub: true,
+          onUpdate: (s) => (st.scroll = 1 - s.progress * 0.85),   /* rolar apaga o fogo */
+        });
+      }
+    } else {
+      st.fuel = 1;
+    }
+    loop.start();
+  }
+
+  /* o cursor vira vento: as chamas se inclinam para o lado do mouse */
+  document.addEventListener("pointermove", (e) => {
+    if (!hero || !hero.isConnected) return;
+    const r = hero.getBoundingClientRect();
+    if (e.clientY < r.top || e.clientY > r.bottom) { st.windTarget = 0; return; }
+    st.windTarget = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width - 0.5) * 2));
+  });
+
+  return {
+    mount,
+    get wind() { return st.wind; },
+    /* as faíscas só saem depois que o fogo preencheu a bola */
+    get power() { return st.filled ? Math.max(0, Math.min(1, st.fuel * st.scroll)) : 0; },
+  };
+})();
+
+/* ---------- Faixa entre Sobre e Contato: mosaico em ASCII animado ----------
+   A composição do mosaico (denso nas pontas, rarefeito no meio; laranja à
+   esquerda = humano, menta à direita = tecnologia), desenhada com caracteres
+   em vez de pixels. Um campo de ondas lentas muda a densidade, blocos piscam
+   como "glitch" e o cursor embaralha os caracteres por perto. */
+const asciiStrip = (() => {
+  const RAMP = " .:-=+*#%@";
+  const WARM = ["#7A3606", "#C4600C", "#F09010", "#F5B830", "#F9F1C8"];
+  const COOL = ["#0E4A3C", "#1F7A5C", "#3FA57C", "#90D0A0", "#E6F5DA"];
+  const GLYPHS = "01<>/{}[]#$%&*+=";
+  let cv, ctx, io, visible = false, cols = 0, rows = 0, cw = 0, ch = 0, dpr = 1;
+  let mouse = { x: -1, y: -1 }, blockSeed = [], t0 = 0;
+
+  /* ruído barato: soma de senos + um deslocamento por bloco (cara de mosaico) */
+  function field(x, y, t) {
+    const u = x / (cols - 1), mid = Math.abs(u - 0.5) * 2;   /* 0 no meio, 1 nas pontas */
+    const edge = Math.pow(Math.max(0, (mid - 0.12) / 0.88), 0.9);
+    const vy = y / (rows - 1), vfade = Math.pow(Math.sin(Math.PI * vy), 0.6);  /* some em cima e embaixo */
+    const w =
+      Math.sin(x * 0.09 + t * 0.9) * 0.5 +
+      Math.sin(y * 0.35 - t * 1.3 + x * 0.02) * 0.35 +
+      Math.sin((x + y * 2) * 0.05 + t * 0.6) * 0.4;
+    const b = blockSeed[((y / 3) | 0) * 999 + ((x / 4) | 0)] || 0;
+    return Math.min(1, edge * vfade * (0.8 + 0.3 * w + 0.35 * b));
+  }
+
+  function draw(t) {
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.font = `${Math.round(ch * 0.82)}px "Space Mono", monospace`;
+    ctx.textBaseline = "top";
+    const glitch = Math.random() < 0.06 ? ((Math.random() * cols) | 0) : -1;
+    for (let y = 0; y < rows; y++)
+      for (let x = 0; x < cols; x++) {
+        let v = field(x, y, t);
+        const dx = (x - mouse.x) / 6, dy = (y - mouse.y) / 2.5, near = dx * dx + dy * dy < 1;
+        if (near) v = Math.max(v, 0.6);
+        if (v < 0.08) continue;
+        const k = Math.min(RAMP.length - 1, Math.floor(v * RAMP.length));
+        let c = RAMP[k];
+        if (near || (glitch >= 0 && Math.abs(x - glitch) < 3 && Math.random() < 0.5))
+          c = GLYPHS[(Math.random() * GLYPHS.length) | 0];
+        if (c === " ") continue;
+        const pal = x < cols / 2 ? WARM : COOL;
+        ctx.fillStyle = pal[Math.min(pal.length - 1, Math.floor(v * pal.length))];
+        ctx.fillText(c, x * cw, y * ch);
+      }
+  }
+
+  const loop = fireLoop(() => {
+    if (!visible || !cv.isConnected) return;
+    /* de vez em quando um bloco muda de intensidade, como no mosaico */
+    for (let i = 0; i < 6; i++) blockSeed[(Math.random() * blockSeed.length) | 0] = Math.random() * 2 - 1;
+    draw((performance.now() - t0) / 1000);
+  });
+
+  function mount() {
+    loop.stop();
+    io && io.disconnect();
+    cv = document.querySelector(".ascii-strip");
+    if (!cv) return;
+    dpr = Math.min(2, devicePixelRatio || 1);
+    cv.width = Math.round(cv.clientWidth * dpr);
+    cv.height = Math.round(cv.clientHeight * dpr);
+    ctx = cv.getContext("2d");
+    cw = 8 * dpr; ch = 14 * dpr;
+    cols = Math.floor(cv.width / cw); rows = Math.floor(cv.height / ch);
+    blockSeed = Array.from({ length: 999 * Math.ceil(rows / 3) }, () => Math.random() * 2 - 1);
+    t0 = performance.now();
+    if (REDUCE_MOTION) { draw(0); return; }
+    io = new IntersectionObserver(([e]) => (visible = e.isIntersecting));
+    io.observe(cv);
+    loop.start();
+  }
+
+  document.addEventListener("pointermove", (e) => {
+    if (!cv || !cv.isConnected) return;
+    const r = cv.getBoundingClientRect();
+    if (e.clientY < r.top || e.clientY > r.bottom) { mouse.x = mouse.y = -99; return; }
+    mouse.x = ((e.clientX - r.left) * dpr) / cw;
+    mouse.y = ((e.clientY - r.top) * dpr) / ch;
+  });
+  addEventListener("resize", () => cv && cv.isConnected && mount());
+
+  return { mount };
+})();
+
+/* ---------- Faíscas do sol ----------
+   Cada partícula nasce como UM pixel do fogo que escapa do recorte do sol,
+   sobe como faísca (empuxo, flutuação e o mesmo vento do mouse) e cresce até
+   virar um quadrado do mosaico. Por dentro, cada quadrado roda a própria mini
+   simulação do fogo do DOOM: a base é alimentada, o calor sobe e, quando o
+   combustível acaba, as chamas se descolam para cima e somem.
+   As que vão para a direita (lado tecnologia) esfriam para a paleta menta. */
+const sunSparks = (() => {
+  let cv, ctx, box, sun, hero, io, visible = true, raf = 0, last = 0;
+  let parts = [], dpr = 1, emitAcc = 0;
+  /* tamanho da partícula em células da MESMA malha do sol (64×64); a escala nunca muda */
+  const SIZES = [3, 3, 4, 4, 5, 6, 7, 8, 10, 12];
+
+  function newSpark(geo) {
+    /* nasce na borda superior do sol, mais nas laterais do que no topo */
+    const u = Math.random() * 2 - 1;
+    const side = Math.sign(u) * Math.pow(Math.abs(u), 0.6);
+    const ang = Math.PI * 1.5 + side * (Math.PI / 2 - 0.15);
+    const nx = Math.cos(ang), ny = Math.sin(ang);
+    const n = SIZES[Math.floor(Math.pow(Math.random(), 1.3) * SIZES.length)];
+    const kind = Math.random();
+    return {
+      x: geo.cx + nx * geo.R * 0.98, y: geo.cy + ny * geo.R * 0.98,
+      vx: nx * (25 + Math.random() * 45), vy: ny * (25 + Math.random() * 45) - 10,
+      age: 0, life: 3.5 + Math.random() * 4,
+      n, cool: nx > 0.15,                                   /* direita → menta */
+      kind: kind < 0.8 ? "dither" : kind < 0.93 ? "solid" : "outline",   /* contorno quadrado é raro */
+      gx: Math.random() * 2 - 1, gy: Math.random() * 2 - 1,  /* direção do degradê interno */
+      /* forma livre: grade mais alta que larga, e a chama afina antes do topo */
+      sim: makeFire(n, Math.round(n * 1.6)), acc: 0,
+      decay: Math.max(1, Math.round(72 / (n * 1.6 * 0.8))),
+      sway: Math.random() * 6.28, swayF: 1.5 + Math.random() * 2,
+    };
+  }
+
+  function geometry() {
+    const b = box.getBoundingClientRect(), r = sun.getBoundingClientRect();
+    const R = r.width / 2;
+    /* origem e tamanho da célula da malha do sol, para as partículas caírem na mesma grade */
+    return { cx: r.left + R - b.left, cy: r.top + R - b.top, R, gx: r.left - b.left, gy: r.top - b.top, u: r.width / 64 };
+  }
+
+  function update(dt, geo) {
+    const power = sunFire.power;
+    emitAcc += dt * (innerWidth < 640 ? 4 : 7) * power;
+    while (emitAcc > 1 && parts.length < (innerWidth < 640 ? 18 : 34)) { parts.push(newSpark(geo)); emitAcc--; }
+    if (emitAcc > 1) emitAcc = 1;
+    const wind = sunFire.wind;
+    for (const p of parts) {
+      p.age += dt;
+      /* mini fogo do asset a 30 fps: alimentado até a metade da vida, depois apaga */
+      const k = p.age / p.life;
+      const fuel = k < 0.55 ? 1 : Math.max(0, 1 - (k - 0.55) / 0.2);
+      p.acc += dt;
+      const grow = Math.min(1, Math.max(0, (k - 0.04) / 0.3));    /* base: 1 célula → largura toda */
+      const half = (p.n - 1) / 2, reach = half * grow + 0.5;
+      while (p.acc > 1 / 30) {
+        p.acc -= 1 / 30;
+        /* base irregular: forte no centro, falhada nas bordas */
+        p.sim.step((x) => {
+          const d = Math.abs(x - half) / reach;
+          if (d > 1 || Math.random() > 0.95 - d * 0.6) return 0;
+          return Math.round(36 * fuel * (1 - d * 0.45) * (0.75 + Math.random() * 0.25));
+        }, sunFire.wind * 0.5, p.decay);
+      }
+      p.vy -= 14 * dt;                                         /* empuxo: faísca sobe */
+      p.sway += p.swayF * dt;
+      p.vx += (wind * 30 + Math.sin(p.sway) * 18 + (Math.random() - 0.5) * 30) * dt;   /* vento + balanço + flutuação */
+      p.vx *= 1 - 0.6 * dt; p.vy *= 1 - 0.5 * dt;              /* arrasto */
+      p.x += p.vx * dt; p.y += p.vy * dt;
+    }
+    parts = parts.filter((p) => p.age < p.life && (p.age / p.life < 0.6 || p.sim.alive()));
+  }
+
+  function draw(geo) {
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    const { gx, gy, u } = geo;
+    /* borda de cada célula arredondada para o pixel do aparelho: sem frestas nem serrilhado */
+    const X = (c) => Math.round((gx + c * u) * dpr), Y = (c) => Math.round((gy + c * u) * dpr);
+    for (const p of parts) {
+      const k = p.age / p.life;
+      const n = p.n, W = p.sim.W, Hh = p.sim.H;
+      const coolMix = p.cool ? Math.min(1, Math.max(0, (k - 0.2) / 0.3)) : 0;
+      const c0 = Math.round((p.x - gx) / u - n / 2), r0 = Math.round((p.y - gy) / u - Hh / 2);
+      for (let j = 0; j < Hh; j++)
+        for (let i = 0; i < n; i++) {
+          if (p.kind === "outline" && n > 2 && !(i === 0 || j === Hh - n || i === n - 1 || j === Hh - 1)) continue;
+          if (p.kind === "outline" && j < Hh - n) continue;
+          let h = p.sim.a[j * W + i];
+          if (p.kind === "solid" && h > 0) h = Math.max(h, 14);
+          if (h < 3) continue;                                  /* sem calor: aparece o preto */
+          const a = PAL_WARM[h], c = PAL_COOL[h];
+          const col = coolMix ? a.map((v, q) => Math.round(v + (c[q] - v) * coolMix)) : a;
+          ctx.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`;
+          const x0 = X(c0 + i), y0 = Y(r0 + j);
+          ctx.fillRect(x0, y0, X(c0 + i + 1) - x0, Y(r0 + j + 1) - y0);
+        }
+    }
+  }
+
+  function frame(t) {
+    raf = requestAnimationFrame(frame);
+    if (!visible || document.hidden) { last = t; return; }
+    const dt = Math.min(0.05, (t - (last || t)) / 1000);
+    last = t;
+    const geo = geometry();
+    update(dt, geo);
+    draw(geo);
+  }
+
+  function resize() {
+    if (!cv) return;
+    dpr = Math.min(2, devicePixelRatio || 1);
+    cv.width = Math.round(box.clientWidth * dpr);
+    cv.height = Math.round(box.clientHeight * dpr);
+    ctx.imageSmoothingEnabled = false;
+  }
+
+  function mount() {
+    cancelAnimationFrame(raf); raf = 0; last = 0;
+    io && io.disconnect();
+    box = document.querySelector(".duo-design .hero-stars");
+    sun = document.querySelector(".duo-design .hero-sun");
+    hero = document.querySelector(".hero");
+    if (!box || !sun) return;
+    box.innerHTML = "";
+    cv = document.createElement("canvas");
+    cv.className = "spark-canvas";
+    cv.setAttribute("aria-hidden", "true");
+    box.appendChild(cv);
+    ctx = cv.getContext("2d");
+    parts = []; emitAcc = 0;
+    resize();
+    if (REDUCE_MOTION) {                                      /* quadro parado */
+      const geo = geometry();
+      for (let i = 0; i < 20; i++) { const p = newSpark(geo); p.age = Math.random() * p.life * 0.6; for (let q = 0; q < 20; q++) p.sim.step(() => 36, 0, p.decay); for (let s = 0; s < 30; s++) update(0, geo), (p.x += p.vx * p.age / 30, p.y += p.vy * p.age / 30); parts.push(p); }
+      draw(geo);
+      return;
+    }
+    io = new IntersectionObserver(([e]) => (visible = e.isIntersecting));
+    io.observe(hero);
+    raf = requestAnimationFrame(frame);
+  }
+  addEventListener("resize", () => cv && cv.isConnected && resize());
+  return { mount };
+})();
+
 function route(keepScroll = false) {
   const y = window.scrollY;
   const hash = current || "#/";
@@ -1015,6 +1408,9 @@ function route(keepScroll = false) {
     window.scrollTo(0, 0);
   }
   pendingScroll = null;
+  sunFire.mount();
+  asciiStrip.mount();
+  sunSparks.mount();
 }
 
 document.addEventListener("click", (e) => {
@@ -1113,3 +1509,4 @@ document.addEventListener("pointermove", (e) => {
   duoSet(Math.min(85, Math.max(15, ((e.clientX - r.left) / r.width) * 100)));
 });
 document.documentElement.addEventListener("pointerleave", () => duoSet(50));
+

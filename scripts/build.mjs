@@ -13,7 +13,7 @@ const js = read("js/main.js").replace(/"(assets\/img\/[\w-]+\.webp)"/g, (_, src)
 
 const html = read("index.html")
   .replace('<link rel="stylesheet" href="css/style.css">', () => `<style>\n${css}</style>`)
-  .replace('<script src="js/main.js"></script>', () => `<script>\n${js}</script>`);
+  .replace('<script src="js/main.js" defer></script>', () => `<script>\n${js}</script>`);
 
 mkdirSync(join(root, "dist"), { recursive: true });
 writeFileSync(join(root, "dist/index.html"), html);
