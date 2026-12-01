@@ -95,10 +95,17 @@ const UI = {
   langSwitch: { pt: "EN", en: "PT" },
   langSwitchLabel: { pt: "Switch to English", en: "Mudar para português" },
   heroH1: { pt: "Rafael Isaac, Product Designer e Frontend Developer", en: "Rafael Isaac, Product Designer and Frontend Developer" },
-  heroKicker: { pt: "UX/UI Design / Front-end", en: "UX/UI Design / Front-end" },
-  heroTitle: {
-    pt: "Onde a criatividade encontra o conhecimento técnico.",
-    en: "Where creativity meets technical knowledge.",
+  heroTitle: "Where creativity meets technical knowledge.",
+  /* Conceito da marca: forma e função (Bauhaus), o humano unido à tecnologia */
+  heroHumanLabel: { pt: "01 / Humano", en: "01 / Human" },
+  heroTechLabel: { pt: "02 / Tecnologia", en: "02 / Technology" },
+  heroHuman: {
+    pt: ["Cultura", "Expressão", "História", "Pessoas", "Ideias", "Decisões", "Inteligência humana"],
+    en: ["Culture", "Expression", "History", "People", "Ideas", "Decisions", "Human intelligence"],
+  },
+  heroTech: {
+    pt: ["Produto", "Viabilidade técnica", "System design", "Design system", "Inteligência artificial"],
+    en: ["Product", "Technical feasibility", "System design", "Design system", "Artificial intelligence"],
   },
   heroDesign: {
     pt: "Product Designer que transforma processos complexos em interfaces claras, do fluxo ao design system.",
@@ -623,16 +630,50 @@ const pad = (n) => String(n).padStart(2, "0");
 /* Pixels decorativos da identidade (mosaico 8-bit). Gerador com semente fixa
    para o desenho ser sempre o mesmo entre visitas. */
 const seeded = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
-const WARM = ["#F9F1C8", "#EFB94F", "#DD8313", "#C24E19", "#AB2820"];
-const TEAL = ["#B8DDBD", "#4EB3AC", "#137D89", "#124654"];
 
-/* Estrelas quadradas no céu do hero. */
+/* Mosaico do manual: quadrados com degradê pontilhado em pixels grossos
+   (creme → amarelo → laranja → preto, e o mesmo na menta), sólidos e só contorno.
+   O pontilhado é gerado pixel a pixel para ficar "grosso" como nas peças da marca. */
+const RAMP_WARM = ["#7A3606", "#C4600C", "#F09010", "#F5B830", "#F9F1C8"];
+const RAMP_COOL = ["#0E4A3C", "#1F7A5C", "#3FA57C", "#90D0A0", "#E6F5DA"];
+
+/* Devolve os pixels de um quadrado pontilhado como trechos de path por cor.
+   n = pixels por lado; o degradê corre numa direção aleatória e some no preto. */
+function ditherPaths(x, y, size, n, ramp, r, acc) {
+  const p = size / n;
+  const ang = r() * Math.PI * 2, dx = Math.cos(ang), dy = Math.sin(ang);
+  const bias = 0.6 + r() * 0.45;          /* quanto do quadrado fica aceso */
+  for (let i = 0; i < n; i++)
+    for (let j = 0; j < n; j++) {
+      const t = ((i / (n - 1) - 0.5) * dx + (j / (n - 1) - 0.5) * dy) + 0.5;
+      const v = t * bias * 1.35 + (r() - 0.5) * 0.28;
+      if (v < 0.1) continue;             /* pixel apagado: aparece o preto */
+      const c = ramp[Math.min(ramp.length - 1, Math.floor(v * ramp.length))];
+      acc[c] = (acc[c] || "") + `M${+(x + i * p).toFixed(2)} ${+(y + j * p).toFixed(2)}h${+p.toFixed(2)}v${+p.toFixed(2)}h-${+p.toFixed(2)}z`;
+    }
+}
+const pathsSvg = (acc) =>
+  Object.entries(acc).map(([c, d]) => `<path fill="${c}" d="${d}"/>`).join("");
+
+/* Um quadrado do mosaico: pontilhado (maioria), sólido ou só contorno. */
+function mosaicCell(x, y, size, ramp, r, acc, extra) {
+  const k = r();
+  if (k < 0.62) ditherPaths(x, y, size, Math.max(6, Math.round(size / 2)), ramp, r, acc);
+  else if (k < 0.8) extra.push(`<rect x="${x}" y="${y}" width="${size}" height="${size}" fill="${ramp[2 + Math.floor(r() * 3)]}"/>`);
+  else extra.push(`<rect x="${x + 0.5}" y="${y + 0.5}" width="${size - 1}" height="${size - 1}" fill="none" stroke="${ramp[3]}" stroke-opacity=".7" stroke-width="1"/>`);
+}
+
+/* Pixels do céu do hero, em escalas variadas e agrupados nas laterais. */
 const SKY_PIXELS = (() => {
   const r = seeded(7);
-  const colors = ["#FFC919", "#90D0A0", "#F9F1C8", "#4EB3AC", "#F09010"];
-  return Array.from({ length: 22 }, (_, i) => {
-    const s = [4, 6, 8][Math.floor(r() * 3)];
-    return `<i style="left:${(r() < 0.5 ? 4 + r() * 30 : 66 + r() * 30).toFixed(1)}%;top:${(48 + r() * 46).toFixed(1)}%;width:${s}px;height:${s}px;background:${colors[i % colors.length]};animation-delay:${(r() * 4).toFixed(2)}s"></i>`;
+  return Array.from({ length: 24 }, () => {
+    const left = r() < 0.5;
+    const ramp = left ? RAMP_WARM : RAMP_COOL;
+    const s = [8, 12, 16, 24, 32, 40][Math.floor(Math.pow(r(), 1.4) * 6)];
+    const acc = {}, extra = [];
+    mosaicCell(0, 0, s, ramp, r, acc, extra);
+    const x = left ? 3 + r() * 28 : 69 + r() * 28;
+    return `<svg style="left:${x.toFixed(1)}%;top:${(38 + r() * 56).toFixed(1)}%;width:${s}px;height:${s}px" viewBox="0 0 ${s} ${s}" shape-rendering="crispEdges">${pathsSvg(acc)}${extra.join("")}</svg>`;
   }).join("");
 })();
 
@@ -650,21 +691,22 @@ const FLOOR_SVG = (() => {
   return `<svg class="hero-grid" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" vector-effect="non-scaling-stroke"/></svg>`;
 })();
 
-/* Faixa de mosaico: vai do quente (esquerda) ao teal (direita) e se desfaz nas bordas. */
+/* Faixa de mosaico antes do contato: densa nas pontas (laranja à esquerda,
+   menta à direita) e rarefeita no meio, como nas peças do manual. */
 const PIXEL_STRIP = (() => {
   const r = seeded(29);
-  const c = 12, cols = 120, rows = 4;
-  const ramp = [...WARM.slice().reverse(), ...TEAL.slice(1)];
-  let rects = "";
-  for (let i = 0; i < cols; i++)
+  const c = 24, cols = 60, rows = 4;
+  const acc = {}, extra = [];
+  for (let i = 0; i < cols; i++) {
+    const t = i / (cols - 1);
+    const dens = Math.pow(Math.abs(t - 0.5) * 2, 1.6);
+    const ramp = t < 0.5 ? RAMP_WARM : RAMP_COOL;
     for (let j = 0; j < rows; j++) {
-      const edge = Math.abs(j - (rows - 1) / 2) / ((rows - 1) / 2);
-      if (r() < 1 - edge * 0.7) {
-        const k = Math.min(ramp.length - 1, Math.floor((i / cols) * ramp.length));
-        rects += `<rect x="${i * c}" y="${j * c}" width="${c}" height="${c}" fill="${ramp[k]}"/>`;
-      }
+      if (r() > dens * 0.85) continue;
+      mosaicCell(i * c, j * c, c, ramp, r, acc, extra);
     }
-  return `<svg class="pixel-strip" viewBox="0 0 ${cols * c} ${rows * c}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${rects}</svg>`;
+  }
+  return `<svg class="pixel-strip" viewBox="0 0 ${cols * c} ${rows * c}" preserveAspectRatio="xMidYMid slice" shape-rendering="crispEdges" aria-hidden="true">${pathsSvg(acc)}${extra.join("")}</svg>`;
 })();
 
 function media(m, cls = "") {
@@ -734,27 +776,23 @@ function home() {
   <i>width</i>: <s>360px</s>;
   <i>aspect-ratio</i>: <s>1</s>;
   <i>border-radius</i>: <s>50%</s>;
-  <i>background</i>: <s>linear-gradient(</s>
-    <s>#F9F1C8, #EFB94F, #DD8313, #AB2820</s>
-  <s>)</s>;
+  <i>background</i>: <s>var(--grad-warm)</s>;
   <i>mask-image</i>: <s>var(--stripes)</s>;
-}
-
-<b>.floor</b> {
-  <i>border-top</i>: <s>2px solid var(--teal)</s>;
-  <u>/* linhas convergem para o horizonte */</u>
 }</code></pre>
     </div>
     <div class="duo-text wrap grid">
       <h1 class="sr-only">${L(UI.heroH1)}</h1>
-      <p class="hero-kicker">${L(UI.heroKicker)}</p>
       <div class="duo-side duo-side-design">
+        <span class="duo-kicker">${L(UI.heroHumanLabel)}</span>
         <h2>Designer</h2>
         <p>${L(UI.heroDesign)}</p>
+        <ul class="duo-tags">${L(UI.heroHuman).map((t) => `<li>${t}</li>`).join("")}</ul>
       </div>
       <div class="duo-side duo-side-code">
-        <h2>&lt;Coder&gt;</h2>
+        <span class="duo-kicker">${L(UI.heroTechLabel)}</span>
+        <h2>&lt;coder&gt;</h2>
         <p>${L(UI.heroCode)}</p>
+        <ul class="duo-tags">${L(UI.heroTech).map((t) => `<li>${t}</li>`).join("")}</ul>
       </div>
     </div>
     <p class="hero-title"><span>${L(UI.heroTitle)}</span></p>
